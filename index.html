@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AirtimeFlow Ultimate</title>
+    <style>
+        :root { --p: #2563eb; --s: #10b981; --bg: #f8fafc; --dark: #1e293b; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); margin: 0; padding: 15px; }
+        .card { max-width: 480px; margin: auto; background: white; border-radius: 24px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); overflow: hidden; }
+        .header { background: var(--p); color: white; padding: 25px; text-align: center; cursor: pointer; }
+        .content { padding: 20px; }
+        input, select, button { width: 100%; padding: 12px; margin: 8px 0; border-radius: 10px; border: 1px solid #e2e8f0; font-size: 14px; box-sizing: border-box; }
+        button { background: var(--p); color: white; border: none; font-weight: bold; cursor: pointer; }
+        .hidden { display: none; }
+        .control-center { background: #fffbeb; border: 1px solid #fef3c7; padding: 15px; border-radius: 12px; margin-bottom: 20px; }
+        .admin-item { background: #f8fafc; border: 1px solid #e2e8f0; padding: 12px; border-radius: 12px; margin-bottom: 8px; font-size: 12px; }
+        label { font-size: 10px; font-weight: 800; color: #64748b; text-transform: uppercase; display: block; margin-top: 8px; }
+        .copy-btn { background: #cbd5e1; padding: 3px 7px; border-radius: 4px; font-size: 10px; cursor: pointer; width: auto; display: inline-block; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <div class="header" onclick="checkSecret()">
+        <h2 style="margin:0">AirtimeFlow</h2>
+        <p style="font-size:11px; opacity:0.8;">Cloud Managed System</p>
+    </div>
+
+    <div class="content">
+        <div id="maintScreen" class="hidden" style="text-align:center; padding:40px 0;">
+            <h1 style="font-size:50px;">🚧</h1>
+            <h3>Maintenance Mode</h3>
+            <p style="font-size:13px; color:gray;">We are currently updating our systems. Please check back later.</p>
+        </div>
+
+        <div id="userUI">
+            <div id="transferStep" class="hidden" style="text-align:center; background:#f0fdf4; padding:20px; border-radius:15px; border:2px dashed var(--s);">
+                <p style="font-weight:bold; color:var(--s);">STEP 2: TRANSFER AIRTIME</p>
+                <a id="dialLink" href="#" style="background:var(--s); color:white; padding:15px; display:block; border-radius:12px; text-decoration:none; font-weight:bold;">⚡ TAP TO SEND NOW</a>
+                <p style="font-size:11px; margin-top:10px;">ID: <b id="dispId"></b> <span class="copy-btn" onclick="copy('dispId')">Copy</span></p>
+            </div>
+
+            <form id="airForm">
+                <input type="text" name="fullName" placeholder="Bank Account Name" required>
+                <input type="number" id="amt" name="amount" placeholder="Amount (₦)" required>
+                <select name="network" id="net" required><option value="MTN">MTN</option><option value="AIRTEL">Airtel</option><option value="GLO">Glo</option></select>
+                <input type="tel" name="phoneNumber" placeholder="Sender Number" required>
+                <select id="bank" required><option value="058">GTBank</option><option value="999992">OPay</option><option value="50211">Kuda</option></select>
+                <input type="number" id="acc" placeholder="Account Number" required>
+                <button type="submit" id="subBtn">Start Exchange</button>
+            </form>
+            <div style="text-align:center; margin-top:15px;"><button onclick="track()" style="background:#64748b; font-size:12px; width:auto; padding:8px 20px;">Track Order</button></div>
+        </div>
+
+        <div id="adminLogin" class="hidden">
+            <input type="password" id="pass" placeholder="Admin Master Key">
+            <button onclick="login()">Enter Dashboard</button>
+        </div>
+
+        <div id="adminUI" class="hidden">
+            <div class="control-center">
+                <h4 style="margin:0;">Settings Center</h4>
+                
+                <label>Maintenance Mode</label>
+                <select id="setMaint" style="background:white; color:red; font-weight:bold;"><option value="OFF">OFF (Live)</option><option value="ON">ON (Offline)</option></select>
+
+                <label>Paystack Payout Mode</label>
+                <select id="setAutoPay" style="background:white;"><option value="OFF">Manual Approval</option><option value="ON">Instant Auto-Pay</option></select>
+                
+                <label>WhatsApp Support</label><input type="text" id="setWA">
+                <label>Recipient Number</label><input type="text" id="setSim">
+                <label>Rate (0.80)</label><input type="number" step="0.01" id="setRate">
+                
+                <h5 style="margin:15px 0 5px 0; border-top:1px solid #ddd; padding-top:10px;">USSD Codes</h5>
+                <label>MTN Template</label><input type="text" id="setMtn">
+                <label>Airtel Template</label><input type="text" id="setAirtel">
+                <label>Glo Template</label><input type="text" id="setGlo">
+                
+                <button onclick="saveSettings()" style="background:var(--dark);">Update Business Config</button>
+            </div>
+            <div id="adminLogs"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzLEocAABl041pUS_q5bpHYV4H8h_V23bvGpIFuddIELb__4i5FXVo8ovPTlFYDfFg/exec";
+    let CONF = {}; let clicks = 0;
+
+    function loadApp() {
+        fetch(SCRIPT_URL).then(r => r.json()).then(d => { 
+            CONF = d; 
+            if(d.maint === "ON") {
+                document.getElementById('userUI').classList.add('hidden');
+                document.getElementById('maintScreen').classList.remove('hidden');
+            }
+        });
+    }
+    loadApp();
+
+    function checkSecret() {
+        clicks++;
+        if(clicks === 5) { 
+            document.getElementById('userUI').classList.add('hidden'); 
+            document.getElementById('maintScreen').classList.add('hidden');
+            document.getElementById('adminLogin').classList.remove('hidden'); 
+        }
+        setTimeout(() => clicks = 0, 3000);
+    }
+
+    function copy(id) { navigator.clipboard.writeText(document.getElementById(id).innerText); alert("Copied!"); }
+
+    document.getElementById('airForm').onsubmit = function(e) {
+        e.preventDefault();
+        const fd = new FormData(this);
+        fd.append("bankLabel", document.getElementById('bank').value + "," + document.getElementById('acc').value);
+        fetch(SCRIPT_URL, { method: 'POST', body: fd }).then(r => r.json()).then(d => {
+            const net = document.getElementById('net').value;
+            const amt = document.getElementById('amt').value;
+            let template = (net === "MTN") ? CONF.mtn : (net === "AIRTEL") ? CONF.airtel : CONF.glo;
+            let finalUssd = template.replace("{sim}", CONF.adminPhone).replace("{amt}", amt);
+            document.getElementById('dialLink').href = "tel:" + encodeURIComponent(finalUssd);
+            document.getElementById('dispId').innerText = d.id;
+            document.getElementById('airForm').classList.add('hidden');
+            document.getElementById('transferStep').classList.remove('hidden');
+        });
+    };
+
+    function login() {
+        const p = document.getElementById('pass').value;
+        fetch(SCRIPT_URL + "?id=" + p).then(r => r.json()).then(res => {
+            if(res.type === "admin") {
+                document.getElementById('adminLogin').classList.add('hidden');
+                document.getElementById('adminUI').classList.remove('hidden');
+                document.getElementById('setMaint').value = res.config.maint;
+                document.getElementById('setAutoPay').value = res.config.autoPay;
+                document.getElementById('setWA').value = res.config.waPhone;
+                document.getElementById('setSim').value = res.config.adminPhone;
+                document.getElementById('setRate').value = res.config.rate;
+                document.getElementById('setMtn').value = res.config.mtn;
+                document.getElementById('setAirtel').value = res.config.airtel;
+                document.getElementById('setGlo').value = res.config.glo;
+                
+                document.getElementById('adminLogs').innerHTML = res.data.slice(1).reverse().map((row, i) => `
+                    <div class="admin-item">
+                        <b>ID:</b> ${row[1]} | ${row[8]}<br>
+                        <b>Bank:</b> <span id="bnk${i}">${row[7]}</span> <span class="copy-btn" onclick="copy('bnk${i}')">Copy</span><br>
+                        <b>Pay:</b> ₦${row[6]}
+                        ${res.config.autoPay === "OFF" ? `<button onclick="payout('${row[1]}','${row[6]}','${row[7]}','${p}')" style="background:var(--s); padding:5px; margin-top:5px; border-radius:5px;">MANUAL PAY</button>` : ''}
+                    </div>
+                `).join('');
+            }
+        });
+    }
+
+    function saveSettings() {
+        const fd = new FormData();
+        fd.append("action", "saveSettings");
+        fd.append("password", document.getElementById('pass').value);
+        fd.append("newMaint", document.getElementById('setMaint').value);
+        fd.append("newAutoPay", document.getElementById('setAutoPay').value);
+        fd.append("newWA", document.getElementById('setWA').value);
+        fd.append("newSim", document.getElementById('setSim').value);
+        fd.append("newRate", document.getElementById('setRate').value);
+        fd.append("newMtn", document.getElementById('setMtn').value);
+        fd.append("newAirtel", document.getElementById('setAirtel').value);
+        fd.append("newGlo", document.getElementById('setGlo').value);
+        fetch(SCRIPT_URL, { method: 'POST', body: fd }).then(r => r.text()).then(res => { alert(res); location.reload(); });
+    }
+
+    function payout(id, amt, bank, pass) {
+        const [bc, acc] = bank.split(",");
+        const fd = new FormData();
+        fd.append("action", "payoutNow"); fd.append("id", id); fd.append("amount", amt);
+        fd.append("bankCode", bc.trim()); fd.append("accNum", acc.trim()); fd.append("password", pass);
+        fetch(SCRIPT_URL, { method: 'POST', body: fd }).then(r => r.text()).then(res => { alert(res); login(); });
+    }
+</script>
+</body>
+</html>
